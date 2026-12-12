@@ -27,35 +27,61 @@ class BootAnimationActivity : AppCompatActivity() {
   private lateinit var installButton: MaterialButton
   private var selectedUri: Uri? = null
   private var selectedXmvInfo: XmvInfo? = null
+  private var selectedIsDat = false
   private var busy = false
 
   private data class XmvInfo(val width: Int, val height: Int, val channels: Int, val sampleRate: Long)
 
   private val pickXmv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
-      val name = displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "bootanim.xmv"
-      if (!name.endsWith(".xmv", ignoreCase = true)) {
-        selectedUri = null
-        selectedXmvInfo = null
-        installButton.isEnabled = false
-        status.text = "اختر ملف XMV جاهزاً. تحويل MP4 إلى XMV غير متاح بعد."
-      } else {
-        val inspected = runCatching {
-          contentResolver.openInputStream(uri)?.use { readXmvHeader(it) }
-            ?: throw IOException("تعذر قراءة ملف الفيديو.")
+      val name = displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "bootanim"
+      when {
+        name.endsWith(".xmv", ignoreCase = true) -> {
+          val inspected = runCatching {
+            contentResolver.openInputStream(uri)?.use { readXmvHeader(it) }
+              ?: throw IOException("تعذر قراءة ملف الفيديو.")
+          }
+          inspected.onSuccess { info ->
+            selectedUri = uri
+            selectedIsDat = false
+            selectedXmvInfo = info
+            selectedLabel.text = "XMV: " + name + " • " + info.width + "×" + info.height
+            installButton.isEnabled = true
+            status.text = "ملف XMV صالح مبدئياً. يمكن تثبيته لمشغل Cerbios."
+          }.onFailure { error ->
+            selectedUri = null
+            selectedXmvInfo = null
+            selectedIsDat = false
+            installButton.isEnabled = false
+            status.text = "ملف XMV غير صالح: " + (error.message ?: "ترويسة غير معروفة")
+          }
         }
-        inspected.onSuccess { info ->
-          selectedUri = uri
-          selectedXmvInfo = info
-          selectedLabel.text = "الملف: " + name + "  •  " + info.width + "×" + info.height +
-            "  •  " + info.channels + " قناة صوتية"
-          installButton.isEnabled = true
-          status.text = "تم التعرف على ترويسة Xbox XMV. جاهز لفحص قرص Xbox."
-        }.onFailure { error ->
+        name.endsWith(".dat", ignoreCase = true) -> {
+          val inspected = runCatching {
+            contentResolver.openInputStream(uri)?.use { readBootDatHeader(it) }
+              ?: throw IOException("تعذر قراءة ملف DAT.")
+          }
+          inspected.onSuccess {
+            selectedUri = uri
+            selectedIsDat = true
+            selectedXmvInfo = null
+            selectedLabel.text = "DAT: " + name + " • " + it
+            installButton.isEnabled = true
+            status.text = "تم التعرف على ترويسة Boot Animation DAT. سيتم حفظه كملف مستورد على C: فقط؛ لن يتم حقنه في BIOS."
+          }.onFailure { error ->
+            selectedUri = null
+            selectedXmvInfo = null
+            selectedIsDat = false
+            installButton.isEnabled = false
+            status.text = "ملف DAT غير معروف أو غير مكتمل: " + (error.message ?: "خطأ")
+          }
+        }
+        else -> {
           selectedUri = null
           selectedXmvInfo = null
+          selectedIsDat = false
           installButton.isEnabled = false
-          status.text = "ملف XMV غير صالح: " + (error.message ?: "ترويسة غير معروفة")
+          status.text = "اختر ملف XMV أو DAT فقط."
         }
       }
     }
@@ -76,7 +102,7 @@ class BootAnimationActivity : AppCompatActivity() {
       setTextColor(0xFFEAF4EC.toInt())
     })
     root.addView(TextView(this).apply {
-      text = "يثبّت ملف XMV جاهزاً لمشغل Cerbios الخارجي. يلزم وجود C:/BootAnims/XMV Player/bootanim.xbe و E:/Cerbios/cerbios.ini على قرص Xbox."
+      text = "يدعم ملفات XMV لمشغل Cerbios، وملفات DAT للاستيراد والحفظ على قرص Xbox. ملف DAT الأصلي خاص بنظام الإقلاع وعتاد الجهاز؛ حفظه لا يعني تفعيله أو حقنه في BIOS."
       textSize = 14f
       setTextColor(0xFFB6D4BF.toInt())
       setPadding(0, dp(10), 0, dp(14))
@@ -87,7 +113,7 @@ class BootAnimationActivity : AppCompatActivity() {
       setTextColor(0xFFFFD180.toInt())
       setPadding(0, 0, 0, dp(14))
     })
-    val choose = button("اختيار ملف XMV")
+    val choose = button("اختيار ملف XMV أو DAT")
     root.addView(choose, fullWidth())
     choose.setOnClickListener { pickXmv.launch(arrayOf("application/octet-stream", "video/*", "*/*")) }
 
@@ -105,7 +131,7 @@ class BootAnimationActivity : AppCompatActivity() {
     installButton.setOnClickListener { confirmInstall() }
 
     status = TextView(this).apply {
-      text = "اختر ملف XMV. لن يتم قبول MP4 أو ملفات غير XMV على أنها فيديو جاهز."
+      text = "اختر ملف XMV أو DAT. ملفات DAT تحفظ كنسخة مستوردة فقط ولا تعدّل BIOS."
       textSize = 13f
       setTextColor(0xFFFFD180.toInt())
       setPadding(0, dp(14), 0, 0)
@@ -122,8 +148,10 @@ class BootAnimationActivity : AppCompatActivity() {
   private fun confirmInstall() {
     if (busy || selectedUri == null) return
     MaterialAlertDialogBuilder(this)
-      .setTitle("تثبيت أنيميشن الإقلاع؟")
-      .setMessage("سيتم حفظ نسخة احتياطية محلية، ثم استبدال C:/BootAnims/XMV Player/bootanim.xmv وتحديث BootAnimPath في E:/Cerbios/cerbios.ini إلى ملف BootAnim.xbe. يجب أن يكون BIOS المستخدم هو Cerbios.")
+      .setTitle(if (selectedIsDat) "استيراد ملف DAT؟" else "تثبيت أنيميشن XMV؟")
+      .setMessage(if (selectedIsDat)
+        "سيتم حفظ نسخة احتياطية ثم وضع الملف باسم bootanim.dat داخل مجلد XMV Player على C:. هذا حفظ للملف فقط؛ لا يحقن DAT في BIOS ولا يضمن استخدامه أثناء الإقلاع."
+        else "سيتم حفظ نسخة احتياطية، ثم تثبيت XMV وتحديث إعداد Cerbios. يجب أن يكون BIOS المستخدم هو Cerbios.")
       .setNegativeButton("إلغاء", null)
       .setPositiveButton("متابعة") { _, _ -> installSelectedXmv() }
       .show()
@@ -143,6 +171,34 @@ class BootAnimationActivity : AppCompatActivity() {
     status.text = "جارٍ فحص قرص Xbox وتجهيز النسخة الاحتياطية…"
     worker.execute {
       val result = runCatching {
+        if (selectedIsDat) {
+          val playerDir = XboxSaveManager.browsePartition(drive, PLAYER_DIR, 'C')
+          require(playerDir.entries.any { !it.isDirectory && it.name.equals("bootanim.xbe", true) }) {
+            "مجلد XMV Player غير موجود على C:. لم يتم حفظ الملف."
+          }
+          val stage = File(cacheDir, "bootdat-" + System.nanoTime()).apply {
+            if (!mkdirs()) throw IOException("تعذر إنشاء مجلد مؤقت.")
+          }
+          try {
+            val datFile = File(stage, "bootanim.dat")
+            contentResolver.openInputStream(uri)?.use { input ->
+              datFile.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IOException("تعذر قراءة ملف DAT.")
+            require(datFile.length() in 12..(256L * 1024 * 1024)) { "حجم DAT غير صالح أو أكبر من 256 MB." }
+            val oldDat = runCatching {
+              XboxSaveManager.readPartitionFile(drive, PLAYER_DIR + "/bootanim.dat", 'C')
+            }.getOrNull()
+            val backupDir = File(filesDir, "boot-animation-backups/" + System.currentTimeMillis())
+            if (!backupDir.mkdirs()) throw IOException("تعذر إنشاء مجلد النسخ الاحتياطية.")
+            oldDat?.let { File(backupDir, "bootanim.dat").writeBytes(it) }
+            XboxSaveManager.importBrowserFileToPartition(drive, PLAYER_DIR, datFile, File(stage, "stage-c"), 'C')
+            val written = XboxSaveManager.readPartitionFile(drive, PLAYER_DIR + "/bootanim.dat", 'C')
+            check(written.contentEquals(datFile.readBytes())) { "فشل التحقق من ملف DAT بعد حفظه." }
+            "تم حفظ bootanim.dat والتحقق منه على C:/BootAnims/XMV Player. هذا استيراد فقط وليس تفعيل DAT في BIOS. النسخة الاحتياطية: " + backupDir.name
+          } finally {
+            stage.deleteRecursively()
+          }
+        } else {
         val playerDir = XboxSaveManager.browsePartition(drive, PLAYER_DIR, 'C')
         require(playerDir.entries.any { !it.isDirectory && it.name.equals("bootanim.xbe", true) }) {
           "لم يتم العثور على bootanim.xbe في C:" + PLAYER_DIR + ". انسخ مجلد XMV Player الأصلي المتوافق مع Cerbios أولاً."
@@ -197,6 +253,7 @@ class BootAnimationActivity : AppCompatActivity() {
         } finally {
           stage.deleteRecursively()
         }
+        }
       }
       runOnUiThread {
         busy = false
@@ -209,6 +266,23 @@ class BootAnimationActivity : AppCompatActivity() {
         }
       }
     }
+  }
+
+  /** Recognizes the section header used by Xbox bootanim.dat variants. */
+  private fun readBootDatHeader(input: java.io.InputStream): String {
+    val header = ByteArray(12)
+    var offset = 0
+    while (offset < header.size) {
+      val count = input.read(header, offset, header.size - offset)
+      if (count <= 0) break
+      offset += count
+    }
+    require(offset == header.size) { "ملف DAT أقصر من ترويسة الأقسام." }
+    val magic = String(header, 0, 4, Charsets.US_ASCII)
+    require(magic == "FS01" || magic == "FSEG") { "ترويسة DAT ليست من نوع Boot Animation المعروف." }
+    val sectionSize = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(8).toLong() and 0xffffffffL
+    require(sectionSize <= 256L * 1024 * 1024) { "حجم قسم DAT غير منطقي." }
+    return "$magic • section $sectionSize bytes"
   }
 
   /** Validates the Xbox XMV container marker and reads basic stream metadata. */
