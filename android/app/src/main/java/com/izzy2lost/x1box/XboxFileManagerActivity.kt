@@ -133,7 +133,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
       setBackgroundColor(0xFF1A251E.toInt())
     }
     val details = TextView(this).apply {
-      text = "${if (entry.isDirectory) "📁" else "📄"}  ${entry.name}\\n${if (entry.isDirectory) "مجلد" else formatBytes(entry.sizeBytes)}"
+      text = "${if (entry.isDirectory) "📁" else "📄"}  ${entry.name}\n${if (entry.isDirectory) "مجلد" else formatBytes(entry.sizeBytes)}"
       textSize = 14f
       setTextColor(0xFFEAF4EC.toInt())
       setPadding(0, 0, dp(6), 0)
