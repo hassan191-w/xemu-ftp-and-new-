@@ -1296,6 +1296,17 @@
               app:iconGravity="textStart"
               app:iconPadding="8dp" />
 
+            <com.google.android.material.button.MaterialButton
+              android:id="@+id/btn_xbox_file_manager"
+              style="@style/Widget.Xemu.Button.Outlined.Pill"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:text="مدير ملفات Xbox • FATX"
+              app:icon="@drawable/ic_xemu_hard_drive"
+              app:iconGravity="textStart"
+              app:iconPadding="8dp" />
+
           </LinearLayout>
 
           <View
