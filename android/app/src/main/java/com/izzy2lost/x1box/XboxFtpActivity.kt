@@ -1,6 +1,8 @@
 package com.izzy2lost.x1box
 
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.ViewGroup
@@ -18,6 +20,8 @@ import java.io.OutputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.Inet4Address
 import java.net.Socket
 import java.util.concurrent.Executors
 
@@ -135,6 +139,17 @@ class XboxFtpActivity : AppCompatActivity() {
       setPadding(0, dp(12), 0, dp(12))
     }
     content.addView(status)
+    val networkInfo = TextView(this).apply {
+      textSize = 12f
+      setPadding(0, dp(4), 0, dp(8))
+      text = phoneNetworkSummary()
+    }
+    content.addView(networkInfo)
+    content.addView(Button(this).apply {
+      text = "تحديث حالة الشبكة"
+      isAllCaps = false
+      setOnClickListener { networkInfo.text = phoneNetworkSummary() }
+    })
     content.addView(TextView(this).apply {
       text = "التحويل التلقائي: منفذ 2121 في الهاتف إلى 21 في Xbox، ومنافذ Passive من 50000 إلى 50010. اضبط نفس مجال Passive FTP في داشبورد Xbox. هذا الاتصال محلي داخل التطبيق."
       textSize = 12f
@@ -145,6 +160,31 @@ class XboxFtpActivity : AppCompatActivity() {
     setContentView(root)
   }
 
+  /** Reports the phone LAN address separately from the emulated Xbox address. */
+  private fun phoneNetworkSummary(): String {
+    val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = cm.activeNetwork
+    val caps = network?.let(cm::getNetworkCapabilities)
+    val internet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    val transport = when {
+      caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
+      caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "بيانات الهاتف"
+      caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
+      else -> "غير معروف / غير متصل"
+    }
+    val addresses = runCatching {
+      NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+        .flatMap { it.inetAddresses.toList() }
+        .filterIsInstance<Inet4Address>()
+        .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+        .map { it.hostAddress }
+        .distinct()
+    }.getOrDefault(emptyList())
+    val ip = addresses.firstOrNull() ?: "غير متاح"
+    val internetLabel = if (internet) "متصل" else "غير مؤكد"
+    return "شبكة الهاتف: $transport • الإنترنت: $internetLabel\\nIP الهاتف المحلي: $ip\\nIP Xbox الافتراضي: 10.0.2.15 (داخل NAT)\\nملاحظة: IP الهاتف ليس عنوان Xbox، وعرضه لا يعني أن FTP متاح من أجهزة الشبكة."
+  }
   private fun credentials(): FtpCredentials? {
     val host = hostInput.text.toString().trim()
     val port = portInput.text.toString().trim().toIntOrNull()
