@@ -226,6 +226,45 @@ internal object XboxSaveManager {
     override fun close() {}
   }
 
+  data class BrowserEntry(
+    val name: String,
+    val isDirectory: Boolean,
+    val size: Long,
+    val modifiedMillis: Long,
+  )
+
+  /** Lists the FATX volume exposed by the configured HDD image (E: save volume). */
+  @Throws(IOException::class)
+  fun listDirectory(drive: File, path: String): List<BrowserEntry> =
+    openVolume(drive, writable = false).use { volume ->
+      (volume.list(path, directorySizes = true) ?: throw IOException("Folder not found: $path"))
+        .map { BrowserEntry(it.name, it.isDirectory, it.size, it.modifiedMillis) }
+        .sortedWith(compareByDescending<BrowserEntry> { it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
+    }
+
+  /** Reads a file from the mounted FATX volume. */
+  @Throws(IOException::class)
+  fun readPath(drive: File, path: String): ByteArray =
+    openVolume(drive, writable = false).use { it.read(path) }
+
+  /** Copies one file or folder from the FATX volume to app-controlled storage. */
+  @Throws(IOException::class)
+  fun exportPath(drive: File, path: String, destination: File) {
+    openVolume(drive, writable = false).use { it.export(path, destination) }
+  }
+
+  /** Imports the contents of [sourceDirectory] into a FATX directory. */
+  @Throws(IOException::class)
+  fun importDirectory(drive: File, sourceDirectory: File, destinationPath: String) {
+    openVolume(drive, writable = true).use { it.import(sourceDirectory, destinationPath) }
+  }
+
+  /** Deletes a file or directory from the FATX volume. */
+  @Throws(IOException::class)
+  fun removePath(drive: File, path: String) {
+    openVolume(drive, writable = true).use { it.remove(path) }
+  }
+
   /** Reads every game's saves. [knownTitles] names games whose TitleMeta.xbx is missing. */
   @Throws(IOException::class)
   fun scan(drive: File, knownTitles: Map<Long, XbeMetadataCache.Entry> = emptyMap()): Inventory {

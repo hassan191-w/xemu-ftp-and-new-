@@ -851,6 +851,26 @@ static bool WriteConfigToml(const std::string& config_path,
     } else {
       net->insert_or_assign("enable", ds.net_enable);
       net->insert_or_assign("backend", "nat");
+
+      // FTP forwarding for the Android host. The Xbox FTP daemon listens on
+      // guest TCP/21; the Android-side client connects to 127.0.0.1:2121.
+      // Keep the passive data range aligned with XboxFtpActivity.
+      toml::table* nat = EnsureTable(*net, "nat");
+      if (nat) {
+        toml::array ftp_ports;
+        auto add_ftp_forward = [&ftp_ports](int host, int guest) {
+          toml::table port;
+          port.insert_or_assign("host", host);
+          port.insert_or_assign("guest", guest);
+          port.insert_or_assign("protocol", "tcp");
+          ftp_ports.push_back(std::move(port));
+        };
+        add_ftp_forward(2121, 21);
+        for (int port = 50000; port <= 50010; ++port) {
+          add_ftp_forward(port, port);
+        }
+        nat->insert_or_assign("forward_ports", std::move(ftp_ports));
+      }
     }
   }
 

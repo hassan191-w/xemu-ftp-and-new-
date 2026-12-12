@@ -88,5 +88,20 @@
       android:screenOrientation="fullSensor"
       android:exported="false" />
 
+    <activity
+      android:name=".XboxFtpActivity"
+      android:screenOrientation="fullSensor"
+      android:exported="false" />
+
+    <activity
+      android:name=".XboxFileManagerActivity"
+      android:screenOrientation="fullSensor"
+      android:exported="false" />
+
+    <activity
+      android:name=".BootAnimationActivity"
+      android:screenOrientation="fullSensor"
+      android:exported="false" />
+
   </application>
 </manifest>

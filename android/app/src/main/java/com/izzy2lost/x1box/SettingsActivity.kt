@@ -653,6 +653,18 @@ class SettingsActivity : AppCompatActivity() {
       startActivity(Intent(this, SaveManagerActivity::class.java))
     }
 
+    findViewById<MaterialButton>(R.id.btn_open_ftp).setOnClickListener {
+      startActivity(Intent(this, XboxFtpActivity::class.java))
+    }
+
+    findViewById<MaterialButton>(R.id.btn_open_file_manager).setOnClickListener {
+      startActivity(Intent(this, XboxFileManagerActivity::class.java))
+    }
+
+    findViewById<MaterialButton>(R.id.btn_open_boot_animation).setOnClickListener {
+      startActivity(Intent(this, BootAnimationActivity::class.java))
+    }
+
     fun persistSettings(): Pair<Int, Int> {
       val selectedDisplayMode = when (toggleDisplayMode.checkedButtonId) {
         R.id.btn_display_4_3  -> 1
@@ -827,7 +839,7 @@ class SettingsActivity : AppCompatActivity() {
     if (!prefs.contains("setting_vsync")) editor.putBoolean("setting_vsync", false)
     if (!prefs.contains("setting_use_dsp")) editor.putBoolean("setting_use_dsp", false)
     if (!prefs.contains("setting_hrtf")) editor.putBoolean("setting_hrtf", false)
-    if (!prefs.contains("setting_network_enable")) editor.putBoolean("setting_network_enable", false)
+    if (!prefs.contains("setting_network_enable")) editor.putBoolean("setting_network_enable", true)
     if (!prefs.contains("setting_renderer")) editor.putString("setting_renderer", "vulkan")
     if (!prefs.contains("setting_filtering")) editor.putString("setting_filtering", "nearest")
     if (!prefs.contains("setting_tcg_thread")) editor.putString("setting_tcg_thread", "multi")
@@ -2151,7 +2163,7 @@ class SettingsActivity : AppCompatActivity() {
       .putBoolean("async_compile", false)
       .putBoolean("show_fps", false)
       .putBoolean(DebugLog.PREF_ENABLED, false)
-      .putBoolean("setting_network_enable", false)
+      .putBoolean("setting_network_enable", true)
       .putString(SystemLink.PREF_MODE, SystemLink.MODE_OFF)
       .putBoolean("setting_chihiro_widescreen", false)
       .putString("setting_chihiro_controls", "gun")
