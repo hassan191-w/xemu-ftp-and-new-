@@ -113,7 +113,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
     runTask("جارٍ قراءة E:$path …", { drive -> XboxSaveManager.browse(drive, path) }) { result ->
       result.onSuccess { page ->
         pathLabel.text = "E:$path"
-        status.text = "المساحة الحرة: \${formatBytes(page.freeBytes)} / \${formatBytes(page.totalBytes)}"
+        status.text = "المساحة الحرة: ${formatBytes(page.freeBytes)} / ${formatBytes(page.totalBytes)}"
         rows.removeAllViews()
         if (page.entries.isEmpty()) rows.addView(TextView(this).apply {
           text = "هذا المجلد فارغ."
@@ -133,7 +133,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
       setBackgroundColor(0xFF1A251E.toInt())
     }
     val details = TextView(this).apply {
-      text = "\${if (entry.isDirectory) "📁" else "📄"}  \${entry.name}\\n\${if (entry.isDirectory) "مجلد" else formatBytes(entry.sizeBytes)}"
+      text = "${if (entry.isDirectory) "📁" else "📄"}  ${entry.name}\\n${if (entry.isDirectory) "مجلد" else formatBytes(entry.sizeBytes)}"
       textSize = 14f
       setTextColor(0xFFEAF4EC.toInt())
       setPadding(0, 0, dp(6), 0)
@@ -142,7 +142,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
     if (!entry.isDirectory) {
       val export = button("تصدير")
       export.setOnClickListener {
-        exportPath = if (path == "/") "/\${entry.name}" else "$path/\${entry.name}"
+        exportPath = if (path == "/") "/${entry.name}" else "$path/${entry.name}"
         createExport.launch(entry.name)
       }
       row.addView(export)
@@ -152,7 +152,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
     row.addView(delete)
     if (entry.isDirectory) {
       row.setOnClickListener {
-        path = if (path == "/") "/\${entry.name}" else "$path/\${entry.name}"
+        path = if (path == "/") "/${entry.name}" else "$path/${entry.name}"
         refresh()
       }
       details.setOnClickListener { row.performClick() }
@@ -162,9 +162,9 @@ class XboxFileManagerActivity : AppCompatActivity() {
   }
 
   private fun confirmDelete(entry: XboxSaveManager.BrowserEntry) {
-    val target = if (path == "/") "/\${entry.name}" else "$path/\${entry.name}"
+    val target = if (path == "/") "/${entry.name}" else "$path/${entry.name}"
     MaterialAlertDialogBuilder(this)
-      .setTitle("حذف \${entry.name}؟")
+      .setTitle("حذف ${entry.name}؟")
       .setMessage(if (entry.isDirectory) "سيتم حذف المجلد وكل ما بداخله من E:." else "سيتم حذف الملف نهائياً من E:.")
       .setNegativeButton("إلغاء", null)
       .setPositiveButton("حذف") { _, _ ->
@@ -184,7 +184,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
         name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
         "اسم الملف غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
       }
-      val stagingDir = File(cacheDir, "fatx-uri-\${System.nanoTime()}").apply { mkdirs() }
+      val stagingDir = File(cacheDir, "fatx-uri-${System.nanoTime()}").apply { mkdirs() }
       val staged = File(stagingDir, name)
       try {
         contentResolver.openInputStream(uri)?.use { input ->
@@ -206,7 +206,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
     runTask("جارٍ تصدير الملف…", { drive ->
       val output = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("تعذر إنشاء ملف التصدير.")
       output.use {
-        val temp = File(cacheDir, "fatx-export-\${System.nanoTime()}")
+        val temp = File(cacheDir, "fatx-export-${System.nanoTime()}")
         try {
           XboxSaveManager.exportBrowserPath(drive, source, temp)
           temp.inputStream().use { input -> input.copyTo(output) }
@@ -251,7 +251,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
   }
 
   private fun showError(error: Throwable) {
-    status.text = "فشلت العملية: \${error.message ?: error.javaClass.simpleName}"
+    status.text = "فشلت العملية: ${error.message ?: error.javaClass.simpleName}"
     Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
   }
 
