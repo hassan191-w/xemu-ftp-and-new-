@@ -652,6 +652,9 @@ class SettingsActivity : AppCompatActivity() {
     findViewById<MaterialButton>(R.id.btn_manage_saves).setOnClickListener {
       startActivity(Intent(this, SaveManagerActivity::class.java))
     }
+    findViewById<MaterialButton>(R.id.btn_xbox_ftp).setOnClickListener {
+      startActivity(Intent(this, XboxFtpActivity::class.java))
+    }
 
     fun persistSettings(): Pair<Int, Int> {
       val selectedDisplayMode = when (toggleDisplayMode.checkedButtonId) {
