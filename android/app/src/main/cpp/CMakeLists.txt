@@ -240,15 +240,23 @@ endif()
 
 if(XEMU_ENABLE_VULKAN)
   # --- adrenotools (custom GPU driver loading on Adreno) ---
+  # The optional KGSL context-priority patch is shared with hakuX. Some source
+  # archives do not include android/hakux/patches; Vulkan must still configure
+  # and build in that case, simply without this optional scheduling tweak.
+  set(ADRENOTOOLS_KGSL_PATCH
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../../hakux/patches/adrenotools-kgsl-context-priority.patch")
+  set(ADRENOTOOLS_PATCH_COMMAND git reset -q --hard COMMAND git clean -fdq)
+  if(EXISTS "${ADRENOTOOLS_KGSL_PATCH}")
+    list(APPEND ADRENOTOOLS_PATCH_COMMAND COMMAND git apply "${ADRENOTOOLS_KGSL_PATCH}")
+  else()
+    message(WARNING "Optional hakuX KGSL context-priority patch not found; continuing without it")
+  endif()
   FetchContent_Declare(
     adrenotools
     GIT_REPOSITORY "https://github.com/bylaws/libadrenotools"
     GIT_TAG "8fae8ce254dfc1344527e05301e43f37dea2df80"
     GIT_SHALLOW FALSE
-    # the hakuX core's kgsl draw context priority hook (android/hakux/patches):
-    # the hook libraries built here are the ones the app ships for both cores
-    PATCH_COMMAND git reset -q --hard && git clean -fdq && git apply
-      "${CMAKE_CURRENT_SOURCE_DIR}/../../../../hakux/patches/adrenotools-kgsl-context-priority.patch"
+    PATCH_COMMAND ${ADRENOTOOLS_PATCH_COMMAND}
   )
   FetchContent_MakeAvailable(adrenotools)
 
