@@ -47,9 +47,11 @@ internal object CerbiosBootAnimationInstaller {
       throw IOException("مشغّل Cerbios XMV Player غير موجود على E:. لم يتم تغيير أي ملف.")
     }
     val ini = XboxSaveManager.readPath(hdd, INI_PATH)
-    val oldXmv = runCatching { XboxSaveManager.exportPath(hdd, XMV_PATH, File(backupRoot, "old-bootanim.xmv")) }
-      .isSuccess
     if (!backupRoot.exists() && !backupRoot.mkdirs()) throw IOException("تعذر إنشاء مجلد النسخ الاحتياطية.")
+    val oldXmvTemp = File(backupRoot, "old-bootanim.xmv")
+    oldXmvTemp.delete()
+    val oldXmv = runCatching { XboxSaveManager.exportPath(hdd, XMV_PATH, oldXmvTemp) }
+      .isSuccess
     val stamp = System.currentTimeMillis()
     val iniBackup = File(backupRoot, "cerbios-$stamp.ini")
     iniBackup.writeBytes(ini)
@@ -86,6 +88,7 @@ internal object CerbiosBootAnimationInstaller {
         val rollbackXmvDir = File(rollback, "BootAnims/XMV Player").apply { mkdirs() }
         oldXmvBackup.copyTo(File(rollbackXmvDir, "bootanim.xmv"), overwrite = true)
       }
+      runCatching { XboxSaveManager.removePath(hdd, XMV_PATH) }
       runCatching { XboxSaveManager.importDirectory(hdd, rollback, "/Cerbios") }
       throw IOException("فشل التثبيت؛ تمت محاولة استعادة الملفات السابقة: ${error.message}", error)
     } finally {
