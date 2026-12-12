@@ -193,6 +193,7 @@ class GameLibraryActivity : AppCompatActivity() {
   private lateinit var gamesListContainer: LinearLayout
   private lateinit var gamesGridContainer: LinearLayout
   private lateinit var btnBootDashboard: MaterialButton
+  private lateinit var btnBootAnimation: MaterialButton
   private lateinit var btnSettings: ImageButton
   private lateinit var btnSnapshots: MaterialButton
   private lateinit var btnConvertIso: MaterialButton
@@ -311,6 +312,7 @@ class GameLibraryActivity : AppCompatActivity() {
     gamesListContainer = findViewById(R.id.library_games_container)
     gamesGridContainer = findViewById(R.id.library_games_grid_container)
     btnBootDashboard = findViewById(R.id.btn_boot_dashboard)
+    btnBootAnimation = findViewById(R.id.btn_boot_animation)
     btnSettings = findViewById(R.id.btn_settings)
     btnSnapshots = findViewById(R.id.btn_snapshots)
     btnConvertIso = findViewById(R.id.btn_convert_iso)
@@ -343,6 +345,9 @@ class GameLibraryActivity : AppCompatActivity() {
     }
     btnSettings.setOnClickListener {
       startActivity(Intent(this, SettingsActivity::class.java))
+    }
+    btnBootAnimation.setOnClickListener {
+      startActivity(Intent(this, BootAnimationActivity::class.java))
     }
     findViewById<View>(R.id.btn_library_saves).setOnClickListener {
       startActivity(Intent(this, SaveManagerActivity::class.java))
