@@ -13,6 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  android-arm64:
+    name: Android ARM64 APK
+    uses: ./.github/workflows/android-arm64.yml
+
   build:
     name: Build
     uses: ./.github/workflows/build.yml
