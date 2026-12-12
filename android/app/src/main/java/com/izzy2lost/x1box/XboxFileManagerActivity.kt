@@ -90,8 +90,9 @@ class XboxFileManagerActivity : AppCompatActivity() {
     refresh()
   }
 
-  private fun hddFile(): File? =
+  private fun hddFile(): File =
     prefs.getString("hddPath", null)?.let(::File)?.takeIf { it.isFile }
+      ?: HakuxHddSync.drive(this)
 
   private fun childPath(name: String): String =
     if (currentPath == "/") "/$name" else "$currentPath/$name"
@@ -167,7 +168,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
       .setMessage(path)
       .setNegativeButton("إلغاء", null)
       .setPositiveButton("حذف") { _, _ ->
-        val hdd = hddFile() ?: return@setPositiveButton
+        val hdd = hddFile()@setPositiveButton
         worker.execute {
           val result = runCatching { XboxSaveManager.removePath(hdd, path) }
           runOnUiThread {
@@ -184,7 +185,7 @@ class XboxFileManagerActivity : AppCompatActivity() {
     worker.execute {
       val result = runCatching {
         val staging = File(cacheDir, "fatx-import-${System.currentTimeMillis()}").apply { mkdirs() }
-        val name = queryDisplayName(uri) ?: "imported-file"
+        val name = File(queryDisplayName(uri) ?: "imported-file").name
         val target = File(staging, name)
         contentResolver.openInputStream(uri)?.use { input ->
           target.outputStream().use { output -> input.copyTo(output) }
