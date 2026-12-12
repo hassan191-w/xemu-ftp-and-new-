@@ -175,7 +175,7 @@ class BootAnimationActivity : AppCompatActivity() {
           oldVideo?.let { File(backupDir, "bootanim.xmv").writeBytes(it) }
 
           val iniText = oldIni.toString(Charsets.ISO_8859_1)
-          val bootPath = "\\\\Device\\Harddisk0\\Partition2\\BootAnims\\XMV Player\\BootAnim.xbe"
+          val bootPath = "\\Device\\Harddisk0\\Partition2\\BootAnims\\XMV Player\\BootAnim.xbe"
           val key = Regex("(?im)^\\s*BootAnimPath\\s*=.*$")
           val updatedIni = if (key.containsMatchIn(iniText)) {
             key.replace(iniText) { "BootAnimPath = " + bootPath }
