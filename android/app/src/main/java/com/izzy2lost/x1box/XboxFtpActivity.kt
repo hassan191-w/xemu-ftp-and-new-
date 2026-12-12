@@ -20,7 +20,6 @@ import java.io.OutputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
-import java.net.NetworkInterface
 import java.net.Inet4Address
 import java.net.Socket
 import java.util.concurrent.Executors
@@ -173,15 +172,16 @@ class XboxFtpActivity : AppCompatActivity() {
       caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
       else -> "غير معروف / غير متصل"
     }
+    // Read the address from Android's active network only. Enumerating every
+    // interface can accidentally show a VPN, stale Wi-Fi, or virtual adapter.
     val addresses = runCatching {
-      NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-        .flatMap { it.inetAddresses.toList() }
-        .filterIsInstance<Inet4Address>()
+      network?.let(cm::getLinkProperties)?.linkAddresses.orEmpty()
+        .mapNotNull { it.address as? Inet4Address }
         .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-        .map { it.hostAddress }
+        .mapNotNull { it.hostAddress }
         .distinct()
     }.getOrDefault(emptyList())
-    val ip = addresses.firstOrNull() ?: "غير متاح"
+    val ip = addresses.firstOrNull() ?: "غير متاح على الاتصال الحالي"
     val internetLabel = if (internet) "متصل" else "غير مؤكد"
     return "شبكة الهاتف: $transport • الإنترنت: $internetLabel\\nIP الهاتف المحلي: $ip\\nIP Xbox الافتراضي: 10.0.2.15 (داخل NAT)\\nملاحظة: IP الهاتف ليس عنوان Xbox، وعرضه لا يعني أن FTP متاح من أجهزة الشبكة."
   }
