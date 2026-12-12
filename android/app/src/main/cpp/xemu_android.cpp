@@ -851,6 +851,26 @@ static bool WriteConfigToml(const std::string& config_path,
     } else {
       net->insert_or_assign("enable", ds.net_enable);
       net->insert_or_assign("backend", "nat");
+
+      // Expose the guest dashboard FTP service to this Android app only.
+      // xemu-net.c binds the host side to loopback on Android. The guest
+      // dashboard must use passive FTP ports 50000..50010.
+      toml::table* nat = EnsureTable(*net, "nat");
+      if (nat) {
+        toml::array forwards;
+        auto add_forward = [&forwards](int host, int guest) {
+          toml::table rule;
+          rule.insert("host", host);
+          rule.insert("guest", guest);
+          rule.insert("protocol", "tcp");
+          forwards.push_back(std::move(rule));
+        };
+        add_forward(2121, 21);
+        for (int port = 50000; port <= 50010; ++port) {
+          add_forward(port, port);
+        }
+        nat->insert_or_assign("forward_ports", std::move(forwards));
+      }
     }
   }
 
