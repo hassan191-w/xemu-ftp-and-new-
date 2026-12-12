@@ -661,6 +661,10 @@ class SettingsActivity : AppCompatActivity() {
       startActivity(Intent(this, XboxFileManagerActivity::class.java))
     }
 
+    findViewById<MaterialButton>(R.id.btn_open_boot_animation).setOnClickListener {
+      startActivity(Intent(this, BootAnimationActivity::class.java))
+    }
+
     fun persistSettings(): Pair<Int, Int> {
       val selectedDisplayMode = when (toggleDisplayMode.checkedButtonId) {
         R.id.btn_display_4_3  -> 1

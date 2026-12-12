@@ -633,4 +633,5 @@ Play a game and save, or import a save backup ZIP.</string>
 
   <string name="ftp_open">Xbox FTP</string>
   <string name="file_manager_open">مدير ملفات Xbox</string>
+  <string name="boot_animation_open">Boot Animation</string>
 </resources>

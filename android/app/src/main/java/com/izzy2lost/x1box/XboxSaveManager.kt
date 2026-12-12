@@ -242,6 +242,11 @@ internal object XboxSaveManager {
         .sortedWith(compareByDescending<BrowserEntry> { it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
     }
 
+  /** Reads a file from the mounted FATX volume. */
+  @Throws(IOException::class)
+  fun readPath(drive: File, path: String): ByteArray =
+    openVolume(drive, writable = false).use { it.read(path) }
+
   /** Copies one file or folder from the FATX volume to app-controlled storage. */
   @Throws(IOException::class)
   fun exportPath(drive: File, path: String, destination: File) {
