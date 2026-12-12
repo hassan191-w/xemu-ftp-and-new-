@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -72,6 +73,9 @@ class XboxFileManagerActivity : AppCompatActivity() {
     importButton = button("استيراد")
     toolbar.addView(importButton, weight())
     importButton.setOnClickListener { pickImport.launch(arrayOf("*/*")) }
+    val newFolder = button("مجلد +")
+    toolbar.addView(newFolder, weight())
+    newFolder.setOnClickListener { promptCreateDirectory() }
     root.addView(toolbar)
     pathLabel = TextView(this).apply {
       textSize = 14f
@@ -159,6 +163,31 @@ class XboxFileManagerActivity : AppCompatActivity() {
     }
     val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) }
     rows.addView(row, params)
+  }
+
+  private fun promptCreateDirectory() {
+    val input = EditText(this).apply {
+      hint = "اسم المجلد (إنجليزي، حتى 42 حرفاً)"
+      isSingleLine = true
+    }
+    MaterialAlertDialogBuilder(this)
+      .setTitle("إنشاء مجلد على E:$path")
+      .setView(input)
+      .setNegativeButton("إلغاء", null)
+      .setPositiveButton("إنشاء") { _, _ ->
+        val name = input.text.toString().trim()
+        runTask("جارٍ إنشاء المجلد…", { drive ->
+          XboxSaveManager.createBrowserDirectory(
+            drive, path, name, File(cacheDir, "fatx-mkdir-stage")
+          )
+        }) { result ->
+          result.onSuccess {
+            Toast.makeText(this, "تم إنشاء المجلد $name", Toast.LENGTH_SHORT).show()
+            refresh()
+          }.onFailure { showError(it) }
+        }
+      }
+      .show()
   }
 
   private fun confirmDelete(entry: XboxSaveManager.BrowserEntry) {
