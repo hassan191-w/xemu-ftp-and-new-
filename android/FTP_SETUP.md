@@ -1,23 +1,30 @@
 # Xbox FTP on Android
 
-The Android app includes an FTP client for transferring files to an Xbox dashboard that exposes an FTP server.
+The Android app includes an FTP client for the Xbox dashboard FTP service.
 
-## Current client behavior
+## Virtual Xbox (Android xemu)
 
-- Connects to a host and control port entered in the Xbox FTP screen.
-- Supports FTP login, directory listing, changing directories, creating and deleting folders, uploading, and downloading.
-- Uses binary transfer mode and passive data connections.
-- Prefers EPSV and falls back to PASV.
-- For passive transfers, the client currently accepts data ports 50000–50010 and connects to the same host entered for the control connection. This avoids trying to connect to an unroutable guest-side PASV address behind NAT.
+When the emulator uses the NAT backend, the Android launcher writes these SLIRP host-forward rules:
 
-## Required server/network setup
+| Android loopback | Xbox guest | Purpose |
+| --- | --- | --- |
+| 127.0.0.1:2121 | 10.0.2.15:21 | FTP control |
+| 127.0.0.1:50000–50010 | 10.0.2.15:50000–50010 | FTP passive data |
 
-1. Boot the Xbox guest or connect a physical Xbox to the same reachable network.
-2. Enable the FTP server in the Xbox dashboard.
-3. Configure the FTP server's passive data-port range to 50000–50010.
-4. Make the FTP control port (default shown by the screen: 2121) and passive data ports reachable from the Android phone.
-5. Enter the reachable host address, control port, username, and password in the app.
+On Android, xemu binds these host-side forwards to 127.0.0.1 only. They are not exposed to other devices on Wi-Fi.
 
-**Important:** The Android FTP screen is a client; it does not start an FTP server inside the Xbox guest. The current Android xemu NAT setup does not yet create the required SLIRP host-forward rules automatically. Therefore 127.0.0.1:2121 is only a placeholder for a future host-forward configuration, not proof that the guest FTP service is reachable. A real guest-to-host forwarding implementation and an end-to-end transfer test are still required before claiming integrated virtual-Xbox FTP support.
+1. Enable **Network** in X1-BOX settings and use the NAT backend (System Link UDP mode uses a different backend).
+2. Boot the Xbox guest and enable the FTP server in its dashboard.
+3. Set the dashboard's passive FTP port range to **50000–50010**.
+4. In the app's Xbox FTP screen, use host **127.0.0.1**, port **2121**, and the credentials configured in the dashboard.
+5. Test listing first, then try a small upload/download.
 
-FTP sends credentials and data without encryption. Use it only on a trusted local network and avoid reusing important passwords.
+The FTP screen is a client. It does not install or start a dashboard FTP server in the guest. FTP credentials and data are unencrypted, so keep the service enabled only when needed.
+
+## Physical Xbox
+
+For a physical Xbox, enter its reachable LAN address and the dashboard's FTP control port. Configure its passive range to 50000–50010 and ensure those ports are reachable from the phone. This physical-console path is separate from the virtual guest's loopback forwarding.
+
+## Limitations / validation
+
+The forwarding rules are configured in xemu's NAT network startup and the Android host side is loopback-only. End-to-end behavior still requires a running guest with a dashboard FTP server enabled and must be validated on-device; a successful APK build alone does not prove FTP transfers work.
