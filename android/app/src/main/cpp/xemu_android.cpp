@@ -1147,7 +1147,7 @@ static SetupFiles SyncSetupFiles() {
   ds.hrtf = GetPrefBool(env, activity, "setting_hrtf",
                          GetPrefBool(env, activity, "hrtf", false));
   ds.cache_shaders = GetPrefBool(env, activity, "setting_cache_shaders", true);
-  ds.net_enable = GetPrefBool(env, activity, "setting_network_enable", false);
+  ds.net_enable = GetPrefBool(env, activity, "setting_network_enable", true);
   StartSystemLink(env, activity, !dvdPath.empty() ? dvdPath : dvdUri, &ds);
   ds.mem_limit_mib = GetPrefInt(env, activity, "setting_system_memory_mib",
                                  GetPrefInt(env, activity, "sys_mem_mib", 64));
