@@ -5,12 +5,20 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "ui/xemu-net.c"
+      - "config_spec.yml"
+      - "include/xemu-config.h"
+      - "net/**"
       - ".github/workflows/android-arm64.yml"
   push:
     branches:
       - master
     paths:
       - "android/**"
+      - "ui/xemu-net.c"
+      - "config_spec.yml"
+      - "include/xemu-config.h"
+      - "net/**"
       - ".github/workflows/android-arm64.yml"
 
 permissions:
