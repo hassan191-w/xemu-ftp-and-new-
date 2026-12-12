@@ -58,6 +58,80 @@ internal object XboxSaveManager {
 
   class Inventory(val titles: List<SaveTitle>, val totalBytes: Long, val freeBytes: Long)
 
+  /** A directory row exposed to the standalone E: file browser. */
+  data class BrowserEntry(
+    val name: String,
+    val isDirectory: Boolean,
+    val sizeBytes: Long,
+    val modifiedMillis: Long,
+  )
+
+  data class BrowserListing(
+    val entries: List<BrowserEntry>,
+    val totalBytes: Long,
+    val freeBytes: Long,
+  )
+
+  /** Lists a path on the configured E: volume (or the hakuX E: folder). */
+  @Throws(IOException::class)
+  fun browse(drive: File, path: String): BrowserListing {
+    val safePath = normalizeBrowserPath(path)
+    openVolume(drive, writable = false).use { volume ->
+      val space = volume.space()
+      val entries = volume.list(safePath, directorySizes = true)
+        ?: throw IOException("المجلد غير موجود: $safePath")
+      return BrowserListing(
+        entries = entries.sortedWith(compareBy<Entry>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
+          .map { BrowserEntry(it.name, it.isDirectory, it.size, it.modifiedMillis) },
+        totalBytes = space[0],
+        freeBytes = space[1],
+      )
+    }
+  }
+
+  /** Exports one file or directory from E: to an app-selected destination. */
+  @Throws(IOException::class)
+  fun exportBrowserPath(drive: File, path: String, destination: File) {
+    val safePath = normalizeBrowserPath(path)
+    openVolume(drive, writable = false).use { volume -> volume.export(safePath, destination) }
+  }
+
+  /** Imports one Android file into the selected existing E: directory. */
+  @Throws(IOException::class)
+  fun importBrowserFile(drive: File, parentPath: String, source: File, workDir: File) {
+    require(source.isFile) { "ملف الاستيراد غير موجود." }
+    val name = source.name
+    require(name.isNotBlank() && name.length <= 42 &&
+      name.all { it.code in 0x20..0x7e && it !in "\\"*/:<>?\\\\|'" }) {
+      "اسم الملف غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
+    }
+    val safeParent = normalizeBrowserPath(parentPath)
+    val staging = createCleanDir(workDir)
+    try {
+      source.copyTo(File(staging, name), overwrite = true)
+      openVolume(drive, writable = true).use { volume -> volume.import(staging, safeParent) }
+    } finally {
+      staging.deleteRecursively()
+    }
+  }
+
+  /** Deletes a file or a whole directory tree from E:. */
+  @Throws(IOException::class)
+  fun deleteBrowserPath(drive: File, path: String) {
+    val safePath = normalizeBrowserPath(path)
+    require(safePath != "/") { "لا يمكن حذف جذر القرص." }
+    openVolume(drive, writable = true).use { volume -> volume.remove(safePath) }
+  }
+
+  private fun normalizeBrowserPath(path: String): String {
+    val parts = path.replace('\\\\', '/').split('/').filter { it.isNotEmpty() }
+    require(parts.none { it == "." || it == ".." || it.length > 42 ||
+      it.any { ch -> ch.code !in 0x20..0x7e || ch in "\\"*/:<>?\\\\|" } }) {
+      "مسار FATX غير صالح."
+    }
+    return if (parts.isEmpty()) "/" else "/" + parts.joinToString("/")
+  }
+
   private const val UDATA = "/UDATA"
   private const val TDATA = "/TDATA"
   private const val TITLE_META = "TitleMeta.xbx"
