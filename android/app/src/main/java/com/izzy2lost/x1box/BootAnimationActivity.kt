@@ -9,6 +9,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -24,18 +26,37 @@ class BootAnimationActivity : AppCompatActivity() {
   private lateinit var selectedLabel: TextView
   private lateinit var installButton: MaterialButton
   private var selectedUri: Uri? = null
+  private var selectedXmvInfo: XmvInfo? = null
   private var busy = false
+
+  private data class XmvInfo(val width: Int, val height: Int, val channels: Int, val sampleRate: Long)
 
   private val pickXmv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
       val name = displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "bootanim.xmv"
       if (!name.endsWith(".xmv", ignoreCase = true)) {
-        status.text = "اختر ملف XMV جاهزاً. تحويل MP4 إلى XMV غير متاح في هذا الإصدار."
+        selectedUri = null
+        selectedXmvInfo = null
+        installButton.isEnabled = false
+        status.text = "اختر ملف XMV جاهزاً. تحويل MP4 إلى XMV غير متاح بعد."
       } else {
-        selectedUri = uri
-        selectedLabel.text = "الملف المحدد: " + name
-        installButton.isEnabled = true
-        status.text = "جاهز للتثبيت بعد فحص Cerbios وملفات المشغل."
+        val inspected = runCatching {
+          contentResolver.openInputStream(uri)?.use { readXmvHeader(it) }
+            ?: throw IOException("تعذر قراءة ملف الفيديو.")
+        }
+        inspected.onSuccess { info ->
+          selectedUri = uri
+          selectedXmvInfo = info
+          selectedLabel.text = "الملف: " + name + "  •  " + info.width + "×" + info.height +
+            "  •  " + info.channels + " قناة صوتية"
+          installButton.isEnabled = true
+          status.text = "تم التعرف على ترويسة Xbox XMV. جاهز لفحص قرص Xbox."
+        }.onFailure { error ->
+          selectedUri = null
+          selectedXmvInfo = null
+          installButton.isEnabled = false
+          status.text = "ملف XMV غير صالح: " + (error.message ?: "ترويسة غير معروفة")
+        }
       }
     }
   }
@@ -102,7 +123,7 @@ class BootAnimationActivity : AppCompatActivity() {
     if (busy || selectedUri == null) return
     MaterialAlertDialogBuilder(this)
       .setTitle("تثبيت أنيميشن الإقلاع؟")
-      .setMessage("سيتم حفظ نسخة احتياطية محلية، ثم استبدال C:/BootAnims/XMV Player/bootanim.xmv وتحديث BootAnimPath في E:/Cerbios/cerbios.ini. يجب أن يكون BIOS المستخدم هو Cerbios.")
+      .setMessage("سيتم حفظ نسخة احتياطية محلية، ثم استبدال C:/BootAnims/XMV Player/bootanim.xmv وتحديث BootAnimPath في E:/Cerbios/cerbios.ini إلى ملف BootAnim.xbe. يجب أن يكون BIOS المستخدم هو Cerbios.")
       .setNegativeButton("إلغاء", null)
       .setPositiveButton("متابعة") { _, _ -> installSelectedXmv() }
       .show()
@@ -154,7 +175,7 @@ class BootAnimationActivity : AppCompatActivity() {
           oldVideo?.let { File(backupDir, "bootanim.xmv").writeBytes(it) }
 
           val iniText = oldIni.toString(Charsets.ISO_8859_1)
-          val bootPath = "C:\\BootAnims\\XMV Player\\bootanim.xbe"
+          val bootPath = "\\\\Device\\Harddisk0\\Partition2\\BootAnims\\XMV Player\\BootAnim.xbe"
           val key = Regex("(?im)^\\s*BootAnimPath\\s*=.*$")
           val updatedIni = if (key.containsMatchIn(iniText)) {
             key.replace(iniText) { "BootAnimPath = " + bootPath }
@@ -188,6 +209,28 @@ class BootAnimationActivity : AppCompatActivity() {
         }
       }
     }
+  }
+
+  /** Validates the Xbox XMV container marker and reads basic stream metadata. */
+  private fun readXmvHeader(input: java.io.InputStream): XmvInfo {
+    val header = ByteArray(44)
+    var offset = 0
+    while (offset < header.size) {
+      val count = input.read(header, offset, header.size - offset)
+      if (count <= 0) break
+      offset += count
+    }
+    require(offset == header.size) { "الملف أقصر من ترويسة XMV." }
+    val marker = String(header, 12, 4, Charsets.US_ASCII)
+    require(marker == "xobX") { "علامة Xbox XMV غير موجودة." }
+    val data = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+    val width = data.getInt(20)
+    val height = data.getInt(24)
+    val channels = data.getShort(38).toInt() and 0xffff
+    val sampleRate = data.getInt(40).toLong() and 0xffffffffL
+    require(width in 1..1920 && height in 1..1080) { "أبعاد الفيديو غير منطقية." }
+    require(channels <= 6 && sampleRate <= 192000L) { "بيانات الصوت غير صالحة." }
+    return XmvInfo(width, height, channels, sampleRate)
   }
 
   private fun displayName(uri: Uri): String? =
