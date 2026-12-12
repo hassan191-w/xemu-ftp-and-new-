@@ -183,7 +183,7 @@ class XboxFtpActivity : AppCompatActivity() {
     }.getOrDefault(emptyList())
     val ip = addresses.firstOrNull() ?: "غير متاح على الاتصال الحالي"
     val internetLabel = if (internet) "متصل" else "غير مؤكد"
-    return "شبكة الهاتف: $transport • الإنترنت: $internetLabel\\nIP الهاتف المحلي: $ip\\nIP Xbox الافتراضي: 10.0.2.15 (داخل NAT)\\nملاحظة: IP الهاتف ليس عنوان Xbox، وعرضه لا يعني أن FTP متاح من أجهزة الشبكة."
+    return "شبكة الهاتف: $transport • الإنترنت: $internetLabel\\nIP الهاتف المحلي: $ip\\nوضع شبكة Xbox في هذا الإصدار: NAT (SLIRP)\\nعنوان Xbox الداخلي المتوقع: 10.0.2.15 — ليس عنواناً من الراوتر\\nBridge حقيقي غير مفعّل: بناء أندرويد يستبعد PCAP/TAP، لذلك لا نعرض IP راوتر وهمياً.\\nملاحظة: IP الهاتف لا يصبح IP للـXbox، وFTP الحالي تحويل محلي داخل التطبيق."
   }
   private fun credentials(): FtpCredentials? {
     val host = hostInput.text.toString().trim()
