@@ -632,4 +632,5 @@ Play a game and save, or import a save backup ZIP.</string>
   <string name="hakux_shader_build">Building shaders %1$d / %2$d</string>
 
   <string name="ftp_open">Xbox FTP</string>
+  <string name="file_manager_open">مدير ملفات Xbox</string>
 </resources>

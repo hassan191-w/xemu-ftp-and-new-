@@ -657,6 +657,10 @@ class SettingsActivity : AppCompatActivity() {
       startActivity(Intent(this, XboxFtpActivity::class.java))
     }
 
+    findViewById<MaterialButton>(R.id.btn_open_file_manager).setOnClickListener {
+      startActivity(Intent(this, XboxFileManagerActivity::class.java))
+    }
+
     fun persistSettings(): Pair<Int, Int> {
       val selectedDisplayMode = when (toggleDisplayMode.checkedButtonId) {
         R.id.btn_display_4_3  -> 1

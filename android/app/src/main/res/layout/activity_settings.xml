@@ -1293,6 +1293,14 @@
               android:layout_marginTop="8dp"
               android:text="@string/ftp_open" />
 
+            <com.google.android.material.button.MaterialButton
+              android:id="@+id/btn_open_file_manager"
+              style="@style/Widget.Xemu.Button.Outlined.Pill"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:text="@string/file_manager_open" />
+
           </LinearLayout>
 
           <View
