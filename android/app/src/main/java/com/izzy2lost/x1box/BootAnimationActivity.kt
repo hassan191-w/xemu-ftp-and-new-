@@ -67,7 +67,7 @@ class BootAnimationActivity : AppCompatActivity() {
             selectedXmvInfo = null
             selectedLabel.text = "DAT: " + name + " • " + it
             installButton.isEnabled = true
-            status.text = "تم التعرف على ترويسة Boot Animation DAT. سيتم حفظه كملف مستورد على C: فقط؛ لن يتم حقنه في BIOS."
+            status.text = "تم التعرف على صيغة DAT الخاصة بـ Xbox One / Series. هذا الملف غير متوافق مع إقلاع Original Xbox في xemu؛ سيُحفظ داخل التطبيق كأرشيف فقط."
           }.onFailure { error ->
             selectedUri = null
             selectedXmvInfo = null
@@ -102,7 +102,7 @@ class BootAnimationActivity : AppCompatActivity() {
       setTextColor(0xFFEAF4EC.toInt())
     })
     root.addView(TextView(this).apply {
-      text = "يدعم ملفات XMV لمشغل Cerbios، وملفات DAT للاستيراد والحفظ على قرص Xbox. ملف DAT الأصلي خاص بنظام الإقلاع وعتاد الجهاز؛ حفظه لا يعني تفعيله أو حقنه في BIOS."
+      text = "ملفات XMV مخصصة لمشغل Cerbios على Original Xbox. أما bootanim.dat بصيغ FS01/FSEG فهو تنسيق إقلاع Xbox One / Series، وليس بديلاً عن أنيميشن Original Xbox؛ يمكن حفظه كأرشيف داخل التطبيق فقط."
       textSize = 14f
       setTextColor(0xFFB6D4BF.toInt())
       setPadding(0, dp(10), 0, dp(14))
@@ -125,13 +125,13 @@ class BootAnimationActivity : AppCompatActivity() {
     }
     root.addView(selectedLabel)
 
-    installButton = button("تثبيت على قرص Xbox")
+    installButton = button("استيراد / تثبيت الملف المحدد")
     installButton.isEnabled = false
     root.addView(installButton, fullWidth())
     installButton.setOnClickListener { confirmInstall() }
 
     status = TextView(this).apply {
-      text = "اختر ملف XMV أو DAT. ملفات DAT تحفظ كنسخة مستوردة فقط ولا تعدّل BIOS."
+      text = "اختر XMV لتثبيت أنيميشن Cerbios، أو DAT لحفظ نسخة أرشيفية خاصة بـ Xbox One / Series داخل التطبيق."
       textSize = 13f
       setTextColor(0xFFFFD180.toInt())
       setPadding(0, dp(14), 0, 0)
@@ -148,9 +148,9 @@ class BootAnimationActivity : AppCompatActivity() {
   private fun confirmInstall() {
     if (busy || selectedUri == null) return
     MaterialAlertDialogBuilder(this)
-      .setTitle(if (selectedIsDat) "استيراد ملف DAT؟" else "تثبيت أنيميشن XMV؟")
+      .setTitle(if (selectedIsDat) "حفظ DAT كأرشيف؟" else "تثبيت أنيميشن XMV؟")
       .setMessage(if (selectedIsDat)
-        "سيتم حفظ نسخة احتياطية ثم وضع الملف باسم bootanim.dat داخل مجلد XMV Player على C:. هذا حفظ للملف فقط؛ لا يحقن DAT في BIOS ولا يضمن استخدامه أثناء الإقلاع."
+        "سيُحفظ الملف داخل مساحة التطبيق الخاصة فقط. هذا DAT خاص بتنسيق Xbox One / Series، ولا يمكن استخدامه كأنيميشن إقلاع Original Xbox في xemu."
         else "سيتم حفظ نسخة احتياطية، ثم تثبيت XMV وتحديث إعداد Cerbios. يجب أن يكون BIOS المستخدم هو Cerbios.")
       .setNegativeButton("إلغاء", null)
       .setPositiveButton("متابعة") { _, _ -> installSelectedXmv() }
@@ -159,9 +159,11 @@ class BootAnimationActivity : AppCompatActivity() {
 
   private fun installSelectedXmv() {
     val uri = selectedUri ?: return
-    val drivePath = getSharedPreferences("x1box_prefs", MODE_PRIVATE).getString("hddPath", null)
-    val drive = drivePath?.let(::File)?.takeIf { it.isFile }
-    if (drive == null) {
+    val drive = if (selectedIsDat) null else {
+      val drivePath = getSharedPreferences("x1box_prefs", MODE_PRIVATE).getString("hddPath", null)
+      drivePath?.let(::File)?.takeIf { it.isFile }
+    }
+    if (!selectedIsDat && drive == null) {
       status.text = "لم يتم العثور على صورة HDD محلية. افتح الإعدادات وحدد قرص Xbox أولاً."
       return
     }
@@ -172,45 +174,37 @@ class BootAnimationActivity : AppCompatActivity() {
     worker.execute {
       val result = runCatching {
         if (selectedIsDat) {
-          val playerDir = XboxSaveManager.browsePartition(drive, PLAYER_DIR, 'C')
-          require(playerDir.entries.any { !it.isDirectory && it.name.equals("bootanim.xbe", true) }) {
-            "مجلد XMV Player غير موجود على C:. لم يتم حفظ الملف."
+          val archiveDir = File(filesDir, "bootanim-dat-archive")
+          if (!archiveDir.exists() && !archiveDir.mkdirs()) {
+            throw IOException("تعذر إنشاء مجلد أرشيف DAT داخل التطبيق.")
           }
-          val stage = File(cacheDir, "bootdat-" + System.nanoTime()).apply {
-            if (!mkdirs()) throw IOException("تعذر إنشاء مجلد مؤقت.")
+          val sourceName = displayName(uri)?.takeIf { it.isNotBlank() } ?: "bootanim.dat"
+          val safeName = sourceName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+          val target = File(archiveDir, System.currentTimeMillis().toString() + "_" + safeName)
+          contentResolver.openInputStream(uri)?.use { input ->
+            target.outputStream().buffered().use { output -> input.copyTo(output) }
+          } ?: throw IOException("تعذر قراءة ملف DAT.")
+          require(target.length() in 12..(256L * 1024 * 1024)) {
+            target.delete()
+            "حجم DAT غير صالح أو أكبر من 256 MB."
           }
-          try {
-            val datFile = File(stage, "bootanim.dat")
-            contentResolver.openInputStream(uri)?.use { input ->
-              datFile.outputStream().use { output -> input.copyTo(output) }
-            } ?: throw IOException("تعذر قراءة ملف DAT.")
-            require(datFile.length() in 12..(256L * 1024 * 1024)) { "حجم DAT غير صالح أو أكبر من 256 MB." }
-            val oldDat = runCatching {
-              XboxSaveManager.readPartitionFile(drive, PLAYER_DIR + "/bootanim.dat", 'C')
-            }.getOrNull()
-            val backupDir = File(filesDir, "boot-animation-backups/" + System.currentTimeMillis())
-            if (!backupDir.mkdirs()) throw IOException("تعذر إنشاء مجلد النسخ الاحتياطية.")
-            oldDat?.let { File(backupDir, "bootanim.dat").writeBytes(it) }
-            XboxSaveManager.importBrowserFileToPartition(drive, PLAYER_DIR, datFile, File(stage, "stage-c"), 'C')
-            val written = XboxSaveManager.readPartitionFile(drive, PLAYER_DIR + "/bootanim.dat", 'C')
-            check(written.contentEquals(datFile.readBytes())) { "فشل التحقق من ملف DAT بعد حفظه." }
-            "تم حفظ bootanim.dat والتحقق منه على C:/BootAnims/XMV Player. هذا استيراد فقط وليس تفعيل DAT في BIOS. النسخة الاحتياطية: " + backupDir.name
-          } finally {
-            stage.deleteRecursively()
-          }
+          val verified = target.inputStream().use { readBootDatHeader(it) }
+          check(target.isFile && target.length() > 0L) { "تعذر التحقق من نسخة DAT المحفوظة." }
+          "تم حفظ DAT كأرشيف داخل مساحة التطبيق: " + target.name + " • " + verified + " • " + target.length() + " bytes. لم يتم تعديل قرص Xbox أو BIOS."
         } else {
-        val playerDir = XboxSaveManager.browsePartition(drive, PLAYER_DIR, 'C')
+        val activeDrive = drive ?: throw IOException("صورة HDD غير متاحة.")
+        val playerDir = XboxSaveManager.browsePartition(activeDrive, PLAYER_DIR, 'C')
         require(playerDir.entries.any { !it.isDirectory && it.name.equals("bootanim.xbe", true) }) {
           "لم يتم العثور على bootanim.xbe في C:" + PLAYER_DIR + ". انسخ مجلد XMV Player الأصلي المتوافق مع Cerbios أولاً."
         }
 
-        val cerbiosDir = XboxSaveManager.browsePartition(drive, CERBIOS_DIR, 'E')
+        val cerbiosDir = XboxSaveManager.browsePartition(activeDrive, CERBIOS_DIR, 'E')
         require(cerbiosDir.entries.any { !it.isDirectory && it.name.equals("cerbios.ini", true) }) {
           "لم يتم العثور على E:/Cerbios/cerbios.ini. لم يتم تعديل أي ملف."
         }
-        val oldIni = XboxSaveManager.readPartitionFile(drive, CERBIOS_DIR + "/cerbios.ini", 'E')
+        val oldIni = XboxSaveManager.readPartitionFile(activeDrive, CERBIOS_DIR + "/cerbios.ini", 'E')
         val oldVideo = runCatching {
-          XboxSaveManager.readPartitionFile(drive, PLAYER_DIR + "/bootanim.xmv", 'C')
+          XboxSaveManager.readPartitionFile(activeDrive, PLAYER_DIR + "/bootanim.xmv", 'C')
         }.getOrNull()
 
         val stage = File(cacheDir, "bootanim-" + System.nanoTime()).apply {
@@ -242,11 +236,11 @@ class BootAnimationActivity : AppCompatActivity() {
             writeText(updatedIni, Charsets.ISO_8859_1)
           }
 
-          XboxSaveManager.importBrowserFileToPartition(drive, PLAYER_DIR, video, File(stage, "stage-c"), 'C')
-          XboxSaveManager.importBrowserFileToPartition(drive, CERBIOS_DIR, iniFile, File(stage, "stage-e"), 'E')
+          XboxSaveManager.importBrowserFileToPartition(activeDrive, PLAYER_DIR, video, File(stage, "stage-c"), 'C')
+          XboxSaveManager.importBrowserFileToPartition(activeDrive, CERBIOS_DIR, iniFile, File(stage, "stage-e"), 'E')
 
-          val writtenVideo = XboxSaveManager.readPartitionFile(drive, PLAYER_DIR + "/bootanim.xmv", 'C')
-          val writtenIni = XboxSaveManager.readPartitionFile(drive, CERBIOS_DIR + "/cerbios.ini", 'E')
+          val writtenVideo = XboxSaveManager.readPartitionFile(activeDrive, PLAYER_DIR + "/bootanim.xmv", 'C')
+          val writtenIni = XboxSaveManager.readPartitionFile(activeDrive, CERBIOS_DIR + "/cerbios.ini", 'E')
           check(writtenVideo.contentEquals(video.readBytes())) { "فشل التحقق من ملف XMV بعد كتابته." }
           check(writtenIni.contentEquals(iniFile.readBytes())) { "فشل التحقق من ملف Cerbios.ini بعد كتابته." }
           "تم تثبيت XMV والتحقق من الملفين. النسخة الاحتياطية: " + backupDir.name
