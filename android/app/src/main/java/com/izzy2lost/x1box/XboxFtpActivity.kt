@@ -130,13 +130,13 @@ class XboxFtpActivity : AppCompatActivity() {
     fileAction("حذف المحدد") { deleteRemoteSelection() }
     content.addView(fileActions)
     status = TextView(this).apply {
-      text = "عميل FTP جاهز للإعداد. اتصال Xemu الافتراضي عبر 127.0.0.1:2121 لن يعمل حتى نضيف تحويل منافذ SLIRP؛ ويمكنك إدخال عنوان Xbox فعلي على الشبكة."
+      text = "اتصال X1-BOX الافتراضي: 127.0.0.1:2121. شغّل الشبكة من إعدادات المحاكي، ثم فعّل FTP في داشبورد Xbox."
       textSize = 13f
       setPadding(0, dp(12), 0, dp(12))
     }
     content.addView(status)
     content.addView(TextView(this).apply {
-      text = "للـXbox الفعلي: أدخل عنوانه ومنفذ FTP واضبط Passive FTP على المنافذ 50000–50010. ربط FTP التلقائي مع Xbox الافتراضي ما زال قيد التطوير."
+      text = "التحويل التلقائي: منفذ 2121 في الهاتف إلى 21 في Xbox، ومنافذ Passive من 50000 إلى 50010. اضبط نفس مجال Passive FTP في داشبورد Xbox. هذا الاتصال محلي داخل التطبيق."
       textSize = 12f
     })
     listing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
