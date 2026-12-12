@@ -441,12 +441,33 @@ static int net_slirp_init(NetClientState *peer, const char *model,
                           const char *tftp_server_name,
                           Error **errp)
 {
+    /*
+     * Android X1-BOX virtual-router defaults.
+     *
+     * The emulated Xbox is placed on a private guest subnet. libslirp acts
+     * as its virtual gateway and forwards guest traffic through the Android
+     * process' normal sockets/network stack (user-mode NAT; not a Layer-2
+     * bridge onto the physical Wi-Fi/LAN).
+     *
+     * Reserve .1 for the virtual gateway, .2 as the first DHCP lease for the
+     * Xbox, and .3 for the virtual DNS forwarder. Keep upstream defaults on
+     * desktop platforms and whenever explicit -netdev user options override
+     * these values.
+     */
+#ifdef __ANDROID__
+    struct in_addr net  = { .s_addr = htonl(0xc0a83200) }; /* 192.168.50.0 */
+    struct in_addr mask = { .s_addr = htonl(0xffffff00) }; /* 255.255.255.0 */
+    struct in_addr host = { .s_addr = htonl(0xc0a83201) }; /* 192.168.50.1 */
+    struct in_addr dhcp = { .s_addr = htonl(0xc0a83202) }; /* 192.168.50.2 */
+    struct in_addr dns  = { .s_addr = htonl(0xc0a83203) }; /* 192.168.50.3 */
+#else
     /* default settings according to historic slirp */
     struct in_addr net  = { .s_addr = htonl(0x0a000200) }; /* 10.0.2.0 */
     struct in_addr mask = { .s_addr = htonl(0xffffff00) }; /* 255.255.255.0 */
     struct in_addr host = { .s_addr = htonl(0x0a000202) }; /* 10.0.2.2 */
     struct in_addr dhcp = { .s_addr = htonl(0x0a00020f) }; /* 10.0.2.15 */
     struct in_addr dns  = { .s_addr = htonl(0x0a000203) }; /* 10.0.2.3 */
+#endif
     struct in6_addr ip6_prefix;
     struct in6_addr ip6_host;
     struct in6_addr ip6_dns;
