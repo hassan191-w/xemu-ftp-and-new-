@@ -115,6 +115,23 @@ internal object XboxSaveManager {
     }
   }
 
+  /** Creates a directory on E: using the native FATX importer. */
+  @Throws(IOException::class)
+  fun createBrowserDirectory(drive: File, parentPath: String, name: String, workDir: File) {
+    require(name.isNotBlank() && name.length <= 42 &&
+      name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
+      "اسم المجلد غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
+    }
+    val parent = normalizeBrowserPath(parentPath)
+    val target = if (parent == "/") "/$name" else "$parent/$name"
+    val staging = createCleanDir(workDir)
+    try {
+      openVolume(drive, writable = true).use { volume -> volume.import(staging, target) }
+    } finally {
+      staging.deleteRecursively()
+    }
+  }
+
   /** Deletes a file or a whole directory tree from E:. */
   @Throws(IOException::class)
   fun deleteBrowserPath(drive: File, path: String) {
