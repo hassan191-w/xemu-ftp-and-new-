@@ -178,6 +178,10 @@ static void clear_slirp_port_forwards(void)
     }
 
     struct in_addr host_addr = { .s_addr = INADDR_ANY };
+#if defined(__ANDROID__)
+    // Match the address used when the forwards were created above.
+    inet_aton("127.0.0.1", &host_addr);
+#endif
     for (int i = 0; i < g_config.net.nat.forward_ports_count; i++) {
         slirp_remove_hostfwd(s,
                              g_config.net.nat.forward_ports[i].protocol ==
