@@ -124,7 +124,7 @@ internal object XboxSaveManager {
   }
 
   private fun normalizeBrowserPath(path: String): String {
-    val parts = path.replace('\\\\', '/').split('/').filter { it.isNotEmpty() }
+    val parts = path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
     require(parts.none { it == "." || it == ".." || it.length > 42 ||
       it.any { ch -> ch.code !in 0x20..0x7e || ch in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') } }) {
       "مسار FATX غير صالح."
