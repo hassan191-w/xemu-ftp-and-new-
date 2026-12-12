@@ -180,14 +180,19 @@ class XboxFileManagerActivity : AppCompatActivity() {
   private fun importFile(uri: Uri) {
     val name = displayName(uri) ?: "import.bin"
     runTask("جارٍ استيراد $name إلى E:$path …", { drive ->
-      val staged = File(cacheDir, "fatx-import-\${System.nanoTime()}.tmp")
+      require(name.isNotBlank() && name.length <= 42 && File(name).name == name &&
+        name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
+        "اسم الملف غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
+      }
+      val stagingDir = File(cacheDir, "fatx-uri-\${System.nanoTime()}").apply { mkdirs() }
+      val staged = File(stagingDir, name)
       try {
         contentResolver.openInputStream(uri)?.use { input ->
           staged.outputStream().use { output -> input.copyTo(output) }
         } ?: throw IOException("تعذر فتح الملف المحدد.")
         XboxSaveManager.importBrowserFile(drive, path, staged, File(cacheDir, "fatx-import-stage"))
       } finally {
-        staged.delete()
+        stagingDir.deleteRecursively()
       }
     }) { result ->
       result.onSuccess {
