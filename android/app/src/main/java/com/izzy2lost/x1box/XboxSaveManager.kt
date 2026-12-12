@@ -58,6 +58,149 @@ internal object XboxSaveManager {
 
   class Inventory(val titles: List<SaveTitle>, val totalBytes: Long, val freeBytes: Long)
 
+  /** A directory row exposed to the standalone E: file browser. */
+  data class BrowserEntry(
+    val name: String,
+    val isDirectory: Boolean,
+    val sizeBytes: Long,
+    val modifiedMillis: Long,
+  )
+
+  data class BrowserListing(
+    val entries: List<BrowserEntry>,
+    val totalBytes: Long,
+    val freeBytes: Long,
+  )
+
+  /** Lists a path on the configured E: volume (or the hakuX E: folder). */
+  @Throws(IOException::class)
+  fun browse(drive: File, path: String): BrowserListing {
+    val safePath = normalizeBrowserPath(path)
+    openVolume(drive, writable = false).use { volume ->
+      val space = volume.space()
+      val entries = volume.list(safePath, directorySizes = true)
+        ?: throw IOException("المجلد غير موجود: $safePath")
+      return BrowserListing(
+        entries = entries.sortedWith(compareBy<Entry>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
+          .map { BrowserEntry(it.name, it.isDirectory, it.size, it.modifiedMillis) },
+        totalBytes = space[0],
+        freeBytes = space[1],
+      )
+    }
+  }
+
+  /** Exports one file or directory from E: to an app-selected destination. */
+  @Throws(IOException::class)
+  fun exportBrowserPath(drive: File, path: String, destination: File) {
+    val safePath = normalizeBrowserPath(path)
+    openVolume(drive, writable = false).use { volume -> volume.export(safePath, destination) }
+  }
+
+  /** Imports one Android file into the selected existing E: directory. */
+  @Throws(IOException::class)
+  fun importBrowserFile(drive: File, parentPath: String, source: File, workDir: File) {
+    require(source.isFile) { "ملف الاستيراد غير موجود." }
+    val name = source.name
+    require(name.isNotBlank() && name.length <= 42 &&
+      name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
+      "اسم الملف غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
+    }
+    val safeParent = normalizeBrowserPath(parentPath)
+    val staging = createCleanDir(workDir)
+    try {
+      source.copyTo(File(staging, name), overwrite = true)
+      openVolume(drive, writable = true).use { volume -> volume.import(staging, safeParent) }
+    } finally {
+      staging.deleteRecursively()
+    }
+  }
+
+  /** Reads a directory from a selected retail FATX partition (C: or E:). */
+  @Throws(IOException::class)
+  fun browsePartition(drive: File, path: String, partition: Char): BrowserListing {
+    require(partition.uppercaseChar() in charArrayOf('C', 'E')) { "Unsupported Xbox partition." }
+    val safePath = normalizeBrowserPath(path)
+    openVolume(drive, writable = false, partition = partition).use { volume ->
+      val space = volume.space()
+      val entries = volume.list(safePath, directorySizes = true)
+        ?: throw IOException("المجلد غير موجود: $safePath")
+      return BrowserListing(
+        entries = entries.sortedWith(compareBy<Entry>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
+          .map { BrowserEntry(it.name, it.isDirectory, it.size, it.modifiedMillis) },
+        totalBytes = space[0],
+        freeBytes = space[1],
+      )
+    }
+  }
+
+  /** Reads one file from a selected retail FATX partition (C: or E:). */
+  @Throws(IOException::class)
+  fun readPartitionFile(drive: File, path: String, partition: Char): ByteArray {
+    require(partition.uppercaseChar() in charArrayOf('C', 'E')) { "Unsupported Xbox partition." }
+    val safePath = normalizeBrowserPath(path)
+    openVolume(drive, writable = false, partition = partition).use { volume ->
+      return volume.read(safePath)
+    }
+  }
+
+  /** Imports one file into a selected existing directory on C: or E:. */
+  @Throws(IOException::class)
+  fun importBrowserFileToPartition(
+    drive: File, parentPath: String, source: File, workDir: File, partition: Char
+  ) {
+    require(partition.uppercaseChar() in charArrayOf('C', 'E')) { "Unsupported Xbox partition." }
+    require(source.isFile) { "ملف الاستيراد غير موجود." }
+    val name = source.name
+    require(name.isNotBlank() && name.length <= 42 &&
+      name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
+      "اسم الملف غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
+    }
+    val safeParent = normalizeBrowserPath(parentPath)
+    val staging = createCleanDir(workDir)
+    try {
+      source.copyTo(File(staging, name), overwrite = true)
+      openVolume(drive, writable = true, partition = partition).use { volume ->
+        volume.import(staging, safeParent)
+      }
+    } finally {
+      staging.deleteRecursively()
+    }
+  }
+
+  /** Creates a directory on E: using the native FATX importer. */
+  @Throws(IOException::class)
+  fun createBrowserDirectory(drive: File, parentPath: String, name: String, workDir: File) {
+    require(name.isNotBlank() && name.length <= 42 &&
+      name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
+      "اسم المجلد غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
+    }
+    val parent = normalizeBrowserPath(parentPath)
+    val target = if (parent == "/") "/$name" else "$parent/$name"
+    val staging = createCleanDir(workDir)
+    try {
+      openVolume(drive, writable = true).use { volume -> volume.import(staging, target) }
+    } finally {
+      staging.deleteRecursively()
+    }
+  }
+
+  /** Deletes a file or a whole directory tree from E:. */
+  @Throws(IOException::class)
+  fun deleteBrowserPath(drive: File, path: String) {
+    val safePath = normalizeBrowserPath(path)
+    require(safePath != "/") { "لا يمكن حذف جذر القرص." }
+    openVolume(drive, writable = true).use { volume -> volume.remove(safePath) }
+  }
+
+  private fun normalizeBrowserPath(path: String): String {
+    val parts = path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
+    require(parts.none { it == "." || it == ".." || it.length > 42 ||
+      it.any { ch -> ch.code !in 0x20..0x7e || ch in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') } }) {
+      "مسار FATX غير صالح."
+    }
+    return if (parts.isEmpty()) "/" else "/" + parts.joinToString("/")
+  }
+
   private const val UDATA = "/UDATA"
   private const val TDATA = "/TDATA"
   private const val TITLE_META = "TitleMeta.xbx"
@@ -91,8 +234,8 @@ internal object XboxSaveManager {
     fun remove(path: String)
   }
 
-  private class FatxVolume(hddFile: File, writable: Boolean) : Volume {
-    private var handle = NativeBridge.nativeOpen(hddFile.absolutePath, writable)
+  private class FatxVolume(hddFile: File, writable: Boolean, partition: Char = 'E') : Volume {
+    private var handle = NativeBridge.nativeOpen(hddFile.absolutePath, writable, partition.toString())
 
     override fun space(): LongArray = NativeBridge.nativeSpace(handle)
 
@@ -525,8 +668,8 @@ internal object XboxSaveManager {
     }
   }
 
-  private fun openVolume(drive: File, writable: Boolean): Volume = when {
-    drive.isFile -> FatxVolume(drive, writable)
+  private fun openVolume(drive: File, writable: Boolean, partition: Char = 'E'): Volume = when {
+    drive.isFile -> FatxVolume(drive, writable, partition)
     drive.isDirectory -> FolderVolume(drive)
     else -> throw IOException("No local HDD image is configured.")
   }
@@ -545,7 +688,7 @@ internal object XboxSaveManager {
       System.loadLibrary("xemu")
     }
 
-    external fun nativeOpen(hddPath: String, writable: Boolean): Long
+    external fun nativeOpen(hddPath: String, writable: Boolean, partition: String): Long
     external fun nativeClose(handle: Long)
     external fun nativeSpace(handle: Long): LongArray
     external fun nativeList(handle: Long, path: String, directorySizes: Boolean): Array<String>?

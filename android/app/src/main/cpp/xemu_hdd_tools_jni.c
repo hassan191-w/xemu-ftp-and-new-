@@ -1268,18 +1268,30 @@ static void android_xbox_save_list_entry(const XemuFatxEntryInfo *info, void *op
 
 JNIEXPORT jlong JNICALL
 Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeOpen(
-        JNIEnv *env, jobject obj, jstring jhdd_path, jboolean writable)
+        JNIEnv *env, jobject obj, jstring jhdd_path, jboolean writable,
+        jstring jpartition)
 {
     g_autofree char *hdd_path = NULL;
+    g_autofree char *partition_name = NULL;
     AndroidXboxSaveHandle *save;
     Error *err = NULL;
+    char partition;
 
     (void)obj;
 
     hdd_path = android_xbox_save_host_path(env, jhdd_path);
-    if (!hdd_path) {
+    partition_name = android_xbox_save_host_path(env, jpartition);
+    if (!hdd_path || !partition_name) {
         return 0;
     }
+    if (strlen(partition_name) != 1 ||
+        (g_ascii_toupper(partition_name[0]) != 'C' &&
+         g_ascii_toupper(partition_name[0]) != 'E')) {
+        android_xbox_hdd_throw_exception(env, "java/lang/IllegalArgumentException",
+                                         "Only Xbox C: and E: partitions are supported.");
+        return 0;
+    }
+    partition = g_ascii_toupper(partition_name[0]);
     if (!android_xbox_hdd_ensure_block_layer(&err)) {
         android_xbox_hdd_throw_error(env, "java/io/IOException",
                                      "Failed to initialize HDD tools: ", err);
@@ -1293,7 +1305,7 @@ Java_com_izzy2lost_x1box_XboxSaveManager_00024NativeBridge_nativeOpen(
 
         save->blk = android_xbox_hdd_open_backend(hdd_path, writable, &err);
         if (save->blk) {
-            save->vol = xemu_fatx_volume_open(save->blk, 'E', &err);
+            save->vol = xemu_fatx_volume_open(save->blk, partition, &err);
             if (!save->vol) {
                 blk_drain(save->blk);
                 blk_unref(save->blk);

@@ -148,6 +148,19 @@
               app:iconPadding="8dp" />
           </LinearLayout>
 
+          <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_boot_animation"
+            style="@style/Widget.Xemu.Button.Outlined.Pill"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/library_boot_animation"
+            android:textColor="@color/game_library_top_button_content"
+            app:icon="@drawable/ic_xemu_image"
+            app:iconGravity="textStart"
+            app:iconTint="@color/game_library_top_button_content"
+            app:iconPadding="8dp" />
+
           <!-- Hint + view mode buttons on one row -->
           <LinearLayout
             android:layout_width="match_parent"

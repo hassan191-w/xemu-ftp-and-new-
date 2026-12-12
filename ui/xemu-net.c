@@ -114,6 +114,12 @@ void xemu_net_enable(void)
 
         struct in_addr host_addr = { .s_addr = INADDR_ANY };
         struct in_addr guest_addr = { .s_addr = 0 };
+#if defined(__ANDROID__)
+        // Keep Android guest port forwards private to the emulator process.
+        // The in-app FTP client connects through 127.0.0.1; do not expose the
+        // Xbox dashboard FTP service to every device on the Wi-Fi network.
+        inet_aton("127.0.0.1", &host_addr);
+#endif
         inet_aton("10.0.2.15", &guest_addr);
 
         for (int i = 0; i < g_config.net.nat.forward_ports_count; i++) {
@@ -172,6 +178,10 @@ static void clear_slirp_port_forwards(void)
     }
 
     struct in_addr host_addr = { .s_addr = INADDR_ANY };
+#if defined(__ANDROID__)
+    // Match the address used when the forwards were created above.
+    inet_aton("127.0.0.1", &host_addr);
+#endif
     for (int i = 0; i < g_config.net.nat.forward_ports_count; i++) {
         slirp_remove_hostfwd(s,
                              g_config.net.nat.forward_ports[i].protocol ==

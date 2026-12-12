@@ -48,8 +48,12 @@ fetch adrenotools https://github.com/bylaws/libadrenotools.git 8fae8ce
 # GPU composition); libxemu's copy gets the same patch, and its hook
 # libraries are the ones the app ships
 kgsl_patch=$here/patches/adrenotools-kgsl-context-priority.patch
-if ! git -C "$deps/adrenotools" apply --reverse --check "$kgsl_patch" 2>/dev/null; then
-  git -C "$deps/adrenotools" apply "$kgsl_patch"
+if [ -f "$kgsl_patch" ]; then
+  if ! git -C "$deps/adrenotools" apply --reverse --check "$kgsl_patch" 2>/dev/null; then
+    git -C "$deps/adrenotools" apply "$kgsl_patch"
+  fi
+else
+  echo "build-core.sh: optional KGSL context-priority patch is absent; continuing without it" >&2
 fi
 # CHD disc images (x1box_chd.c), the revision libxemu's CMakeLists.txt pins
 fetch libchdr https://github.com/rtissera/libchdr.git 47d794151b2b64f6aba60304e6480f4f5a2bc24b

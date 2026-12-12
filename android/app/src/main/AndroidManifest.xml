@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <!-- System Link hosts keep receiving the "Find" broadcasts over Wi-Fi. -->
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
   <uses-permission android:name="android.permission.VIBRATE" />
@@ -80,6 +81,21 @@
 
     <activity
       android:name=".PerGameSettingsActivity"
+      android:screenOrientation="fullSensor"
+      android:exported="false" />
+
+    <activity
+      android:name=".XboxFtpActivity"
+      android:screenOrientation="fullSensor"
+      android:exported="false" />
+
+    <activity
+      android:name=".XboxFileManagerActivity"
+      android:screenOrientation="fullSensor"
+      android:exported="false" />
+
+    <activity
+      android:name=".BootAnimationActivity"
       android:screenOrientation="fullSensor"
       android:exported="false" />
 

@@ -43,6 +43,7 @@ class SettingsActivity : AppCompatActivity() {
     private const val PREF_HRTF_DEFAULT_OFF_MIGRATED = "setting_hrtf_default_off_migrated_v1"
     private const val PREF_SETTINGS_MIGRATED_V2 = "settings_migrated_v2"
     private const val PREF_SETTINGS_MIGRATED_V3 = "settings_migrated_v3"
+    private const val PREF_NETWORK_DEFAULT_ON_MIGRATED = "network_default_on_migrated_v1"
     private const val PREF_DRAW_REORDER_FORCED_OFF = "draw_reorder_forced_off_v1"
     private const val PREF_INSIGNIA_SETUP_URI = "setting_insignia_setup_assistant_uri"
     private const val PREF_INSIGNIA_SETUP_NAME = "setting_insignia_setup_assistant_name"
@@ -416,6 +417,7 @@ class SettingsActivity : AppCompatActivity() {
     applyDrawReorderOffMigration(this)
     applySettingsMigrationV2()
     applySettingsMigrationV3()
+    applyNetworkDefaultOnMigration()
     setContentView(R.layout.activity_settings)
     EdgeToEdgeHelper.enable(this)
     EdgeToEdgeHelper.applySystemBarPadding(findViewById(R.id.settings_scroll))
@@ -600,7 +602,7 @@ class SettingsActivity : AppCompatActivity() {
     switchDebugLogs.isChecked =
       prefs.getBoolean(DebugLog.PREF_ENABLED, false)
     switchNetworkEnable.isChecked =
-      prefs.getBoolean("setting_network_enable", false)
+      prefs.getBoolean("setting_network_enable", true)
     switchChihiroWidescreen.isChecked = prefs.getBoolean("setting_chihiro_widescreen", false)
     when (prefs.getString("setting_chihiro_controls", "gun")) {
       "driving" -> toggleChihiroControls.check(R.id.btn_chihiro_driving)
@@ -651,6 +653,13 @@ class SettingsActivity : AppCompatActivity() {
     }
     findViewById<MaterialButton>(R.id.btn_manage_saves).setOnClickListener {
       startActivity(Intent(this, SaveManagerActivity::class.java))
+    }
+    findViewById<MaterialButton>(R.id.btn_xbox_ftp).setOnClickListener {
+      startActivity(Intent(this, XboxFtpActivity::class.java))
+    }
+
+    findViewById<MaterialButton>(R.id.btn_xbox_file_manager).setOnClickListener {
+      startActivity(Intent(this, XboxFileManagerActivity::class.java))
     }
 
     fun persistSettings(): Pair<Int, Int> {
@@ -827,7 +836,7 @@ class SettingsActivity : AppCompatActivity() {
     if (!prefs.contains("setting_vsync")) editor.putBoolean("setting_vsync", false)
     if (!prefs.contains("setting_use_dsp")) editor.putBoolean("setting_use_dsp", false)
     if (!prefs.contains("setting_hrtf")) editor.putBoolean("setting_hrtf", false)
-    if (!prefs.contains("setting_network_enable")) editor.putBoolean("setting_network_enable", false)
+    if (!prefs.contains("setting_network_enable")) editor.putBoolean("setting_network_enable", true)
     if (!prefs.contains("setting_renderer")) editor.putString("setting_renderer", "vulkan")
     if (!prefs.contains("setting_filtering")) editor.putString("setting_filtering", "nearest")
     if (!prefs.contains("setting_tcg_thread")) editor.putString("setting_tcg_thread", "multi")
@@ -848,6 +857,21 @@ class SettingsActivity : AppCompatActivity() {
     prefs.edit()
       .putBoolean("setting_use_dsp_jit", prefs.getBoolean("setting_use_dsp_jit", true))
       .putBoolean(PREF_SETTINGS_MIGRATED_V3, true)
+      .apply()
+  }
+
+  /**
+   * Networking used to default off, leaving the Xbox guest without internet
+   * unless the user found the experimental switch. Enable it once for existing
+   * installs; after this migration the user's own switch choice is respected.
+   */
+  private fun applyNetworkDefaultOnMigration() {
+    if (prefs.getBoolean(PREF_NETWORK_DEFAULT_ON_MIGRATED, false)) {
+      return
+    }
+    prefs.edit()
+      .putBoolean("setting_network_enable", true)
+      .putBoolean(PREF_NETWORK_DEFAULT_ON_MIGRATED, true)
       .apply()
   }
 

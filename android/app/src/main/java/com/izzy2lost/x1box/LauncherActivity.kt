@@ -22,6 +22,14 @@ class LauncherActivity : Activity() {
     SettingsActivity.applyDrawReorderOffMigration(this)
 
     val prefs = getSharedPreferences("x1box_prefs", MODE_PRIVATE)
+    // One-time upgrade: older builds persisted networking as disabled by default.
+    // Turn NAT networking on before the emulator reads its preferences.
+    if (!prefs.getBoolean("network_default_on_migrated_v1", false)) {
+      prefs.edit()
+        .putBoolean("setting_network_enable", true)
+        .putBoolean("network_default_on_migrated_v1", true)
+        .apply()
+    }
     var setupComplete = prefs.getBoolean("setup_complete", false)
     val mcpxUriStr = prefs.getString("mcpxUri", null)
     val flashUriStr = prefs.getString("flashUri", null)
