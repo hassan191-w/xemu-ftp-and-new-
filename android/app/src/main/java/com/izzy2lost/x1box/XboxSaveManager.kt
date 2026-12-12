@@ -102,7 +102,7 @@ internal object XboxSaveManager {
     require(source.isFile) { "ملف الاستيراد غير موجود." }
     val name = source.name
     require(name.isNotBlank() && name.length <= 42 &&
-      name.all { it.code in 0x20..0x7e && it !in "\\"*/:<>?\\\\|'" }) {
+      name.all { ch -> ch.code in 0x20..0x7e && ch !in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') }) {
       "اسم الملف غير صالح لنظام FATX (حتى 42 حرفاً إنجليزياً)."
     }
     val safeParent = normalizeBrowserPath(parentPath)
@@ -126,7 +126,7 @@ internal object XboxSaveManager {
   private fun normalizeBrowserPath(path: String): String {
     val parts = path.replace('\\\\', '/').split('/').filter { it.isNotEmpty() }
     require(parts.none { it == "." || it == ".." || it.length > 42 ||
-      it.any { ch -> ch.code !in 0x20..0x7e || ch in "\\"*/:<>?\\\\|" } }) {
+      it.any { ch -> ch.code !in 0x20..0x7e || ch in charArrayOf('"', '*', '/', ':', '<', '>', '?', '\\', '|') } }) {
       "مسار FATX غير صالح."
     }
     return if (parts.isEmpty()) "/" else "/" + parts.joinToString("/")
